@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture Prompt Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold: #c8a96e; --gold-dim: #c8a96e22;
+  --green: #8ba888; --blue: #7a9bb5;
+  --red: #b07b6b; --purple: #9b7fb6;
+  --bg: #0d0d0d; --bg2: #111; --bg3: #161616;
+  --border: #222; --text: #e8e0d4;
+  --muted: #666; --faint: #2a2a2a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:.5}
+
+/* ── HEADER ── */
+header{position:relative;text-align:center;padding:50px 24px 40px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#141414 0%,var(--bg) 100%)}
+.eyebrow{font-size:10px;letter-spacing:.35em;color:var(--gold);margin-bottom:12px;text-transform:uppercase}
+h1{font-family:'Playfair Display',Georgia,serif;font-size:clamp(26px,5vw,44px);font-weight:700;color:#f0ebe3;letter-spacing:-.02em;line-height:1.2;margin-bottom:8px}
+.sub{font-size:10px;color:var(--muted);letter-spacing:.15em;margin-bottom:0}
+
+/* ── BUILDER PANEL ── */
+.builder{max-width:900px;margin:28px auto 0;padding:0 20px}
+.builder-card{background:var(--bg2);border:1px solid var(--gold-dim);border-radius:14px;padding:28px}
+.builder-title{font-size:10px;letter-spacing:.28em;color:var(--gold);text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.builder-title::after{content:'';flex:1;height:1px;background:var(--gold-dim)}
+
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:600px){.field-grid{grid-template-columns:1fr}}
+.field-full{grid-column:1/-1}
+
+label{display:block;font-size:9px;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin-bottom:6px}
+input,textarea,select{
+  width:100%;background:#0a0a0a;border:1px solid var(--border);
+  border-radius:7px;padding:10px 13px;
+  color:var(--text);font-family:'DM Mono',monospace;font-size:11px;
+  outline:none;transition:border-color .2s;resize:vertical
+}
+input:focus,textarea:focus,select:focus{border-color:var(--gold)}
+textarea{min-height:80px;line-height:1.7}
+::placeholder{color:#383838}
+
+.hint{font-size:9px;color:#444;margin-top:5px;line-height:1.6}
+
+.generate-btn{
+  width:100%;margin-top:20px;
+  background:var(--gold);color:#0d0d0d;
+  border:none;border-radius:9px;padding:14px;
+  font-family:'DM Mono',monospace;font-size:12px;
+  font-weight:500;letter-spacing:.2em;cursor:pointer;
+  transition:all .2s;text-transform:uppercase
+}
+.generate-btn:hover{background:#dbb97e;transform:translateY(-1px)}
+.generate-btn:active{transform:none}
+
+.reset-btn{
+  width:100%;margin-top:8px;
+  background:transparent;color:var(--muted);
+  border:1px solid var(--border);border-radius:9px;padding:10px;
+  font-family:'DM Mono',monospace;font-size:10px;
+  cursor:pointer;letter-spacing:.15em;transition:all .2s
+}
+.reset-btn:hover{color:var(--text);border-color:var(--faint)}
+
+/* ── EXAMPLE PILLS ── */
+.examples{margin-top:16px}
+.examples-label{font-size:9px;color:#444;letter-spacing:.15em;margin-bottom:8px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{
+  background:#141414;border:1px solid #2a2a2a;
+  border-radius:20px;padding:5px 13px;
+  font-size:9px;color:#666;cursor:pointer;
+  letter-spacing:.08em;transition:all .15s
+}
+.pill:hover{color:var(--gold);border-color:var(--gold-dim)}
+
+/* ── OUTPUT AREA ── */
+#output-area{max-width:900px;margin:0 auto;padding:0 20px 80px;display:none}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;padding:24px 0 0}
+.tab{
+  background:var(--bg2);color:var(--muted);
+  border:1px solid var(--border);border-radius:7px;
+  padding:8px 16px;cursor:pointer;font-size:10px;
+  letter-spacing:.12em;font-family:'DM Mono',monospace;
+  transition:all .15s;user-select:none
+}
+.tab:hover{color:var(--text);border-color:var(--faint)}
+.tab.active{background:var(--gold);color:#0d0d0d;border-color:var(--gold);font-weight:500}
+
+/* ── SECTION TITLE ── */
+.section-title{
+  font-size:10px;letter-spacing:.28em;color:var(--gold);
+  text-transform:uppercase;margin:28px 0 14px;
+  display:flex;align-items:center;gap:10px
+}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── CARDS ── */
+.cards{display:flex;flex-direction:column;gap:9px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;transition:border-color .2s}
+.card:hover{border-color:var(--faint)}
+.card.open{border-color:var(--cc) !important}
+.card-header{display:flex;align-items:center;gap:11px;padding:13px 17px;cursor:pointer;user-select:none}
+.tag{font-size:9px;font-weight:700;letter-spacing:.15em;padding:4px 9px;border-radius:4px;min-width:72px;text-align:center;flex-shrink:0}
+.card-info{flex:1;min-width:0}
+.card-label{font-size:12px;color:var(--text);letter-spacing:.04em}
+.card-desc{font-size:10px;color:var(--muted);margin-top:2px}
+.usage-chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:200px}
+.chip{background:#1a1a1a;color:#555;border:1px solid #2a2a2a;border-radius:4px;padding:2px 7px;font-size:9px;white-space:nowrap}
+.chevron{color:#444;font-size:11px;margin-left:6px;transition:transform .2s;flex-shrink:0}
+.card.open .chevron{transform:rotate(180deg)}
+.card-body{display:none;border-top:1px solid;background:#0e0e0e;padding:17px;animation:fd .2s ease}
+.card.open .card-body{display:block}
+@keyframes fd{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+
+.meta-label{font-size:9px;letter-spacing:.2em;text-transform:uppercase;margin-bottom:5px}
+.meta-text{font-size:11px;color:#aaa;line-height:1.75;margin-bottom:12px}
+
+.prompt-box{background:#0a0a0a;border:1px solid #1e1e1e;border-radius:8px;padding:15px;margin:12px 0}
+.prompt-label{font-size:9px;color:#444;letter-spacing:.2em;margin-bottom:7px}
+.prompt-text{font-size:11px;color:#d4c9b8;line-height:1.85;white-space:pre-wrap;word-break:break-word}
+
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{background:#1a1a1a;color:var(--gold);border:1px solid var(--gold-dim);border:1px solid;border-radius:6px;padding:7px 15px;font-size:10px;font-family:'DM Mono',monospace;cursor:pointer;letter-spacing:.08em;transition:all .2s;white-space:nowrap}
+.btn:hover{background:var(--gold);color:#0d0d0d}
+.btn.copied{background:#2a4a35 !important;color:#8bd4a8 !important;border-color:#4a7c59 !important}
+.btn-note{font-size:9px;color:#444}
+
+/* ── TOGGLE BLOCKS ── */
+.toggle-block{margin-bottom:9px}
+.toggle-header{display:flex;justify-content:space-between;align-items:center;padding:11px 17px;cursor:pointer;background:var(--bg2);border-radius:8px;border:1px solid;font-size:10px;letter-spacing:.16em;user-select:none;transition:all .2s}
+.toggle-body{display:none;background:var(--bg2);border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;padding:16px 18px;animation:fd .2s ease}
+.toggle-block.open .toggle-body{display:block}
+.toggle-block.open .toggle-header .chev{transform:rotate(180deg)}
+.chev{transition:transform .2s;font-size:11px;color:#444}
+
+/* ── VIDEO GRID ── */
+.video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:11px}
+.video-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;transition:border-color .2s}
+.video-card:hover{border-color:var(--faint)}
+.vtag{font-size:9px;font-weight:700;letter-spacing:.15em;padding:3px 9px;border-radius:4px;display:inline-block;margin-bottom:9px}
+.vtitle{font-size:12px;color:var(--text);margin-bottom:5px}
+.vdesc{font-size:10px;color:var(--muted);margin-bottom:11px;line-height:1.6}
+.vtools{font-size:9px;color:#555;margin-bottom:10px}
+
+/* ── TABLE ── */
+table{width:100%;border-collapse:collapse;font-size:10px}
+th{text-align:left;color:#555;padding:7px 10px;border-bottom:1px solid #222;letter-spacing:.1em}
+td{padding:8px 10px;border-bottom:1px solid #1a1a1a;line-height:1.5;vertical-align:top}
+td:first-child{color:var(--gold)}
+.yes{color:var(--green)}.no{color:var(--red)}
+
+/* ── TIPS ── */
+.tip-row{display:flex;gap:12px;margin-bottom:11px}
+.tip-key{font-size:11px;color:var(--gold);min-width:160px;flex-shrink:0}
+.tip-val{font-size:11px;color:#666;line-height:1.7}
+
+.summary-bar{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-top:20px;display:flex;gap:20px;flex-wrap:wrap;align-items:center}
+.summary-item{font-size:10px;color:var(--muted)}
+.summary-item strong{color:var(--gold)}
+
+.hidden{display:none!important}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:#0d0d0d}
+::-webkit-scrollbar-thumb{background:#2a2a2a;border-radius:3px}
+@media(max-width:600px){.usage-chips{display:none}.tip-key{min-width:110px;font-size:10px}.tip-val{font-size:10px}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="eyebrow">Universal Architecture Prompt Generator</div>
+  <h1>Architecture Prompt Kit</h1>
+  <p class="sub">NHẬP MÔ TẢ CÔNG TRÌNH → TỰ ĐỘNG TẠO 16 PROMPT ẢNH + 8 PROMPT VIDEO</p>
+</header>
+
+<!-- BUILDER -->
+<div class="builder">
+  <div class="builder-card">
+    <div class="builder-title">📐 Mô Tả Công Trình Của Bạn</div>
+
+    <div class="field-grid">
+      <div>
+        <label>Tên / Loại Công Trình *</label>
+        <input id="f-name" type="text" placeholder="VD: Biệt thự hiện đại 2 tầng, Nhà phố 4 tầng, Resort ven biển...">
+      </div>
+      <div>
+        <label>Phong Cách Kiến Trúc *</label>
+        <input id="f-style" type="text" placeholder="VD: Modern minimalist, Tropical, Japandi, Mediterranean...">
+      </div>
+    </div>
+
+    <div class="field-grid">
+      <div>
+        <label>Vật Liệu Chính *</label>
+        <input id="f-materials" type="text" placeholder="VD: Bê tông trắng, gỗ teak, kính cường lực, đá tự nhiên...">
+      </div>
+      <div>
+        <label>Mái Nhà</label>
+        <input id="f-roof" type="text" placeholder="VD: Mái bằng bê tông, mái dốc kim loại đen, mái ngói đỏ...">
+      </div>
+    </div>
+
+    <div class="field-grid">
+      <div>
+        <label>Cửa & Cửa Sổ</label>
+        <input id="f-windows" type="text" placeholder="VD: Cửa kính toàn phần, cửa gỗ lớn, cửa sổ khung đen...">
+      </div>
+      <div>
+        <label>Số Tầng & Hình Khối</label>
+        <input id="f-form" type="text" placeholder="VD: 2 tầng hình chữ L, 3 tầng hình hộp hiện đại, 1 tầng dài...">
+      </div>
+    </div>
+
+    <div class="field-grid">
+      <div>
+        <label>Cảnh Quan Sân Vườn</label>
+        <textarea id="f-garden" placeholder="VD: Hồ bơi vô cực, sân cỏ xanh, vườn nhiệt đới, đường lối cát trắng, cây xanh bản địa..."></textarea>
+      </div>
+      <div>
+        <label>Môi Trường Xung Quanh</label>
+        <textarea id="f-environment" placeholder="VD: Núi rừng phía sau, biển phía trước, đô thị hiện đại, cánh đồng lúa, ven sông..."></textarea>
+      </div>
+    </div>
+
+    <div>
+      <label>Đặc Điểm Nổi Bật Khác (tuỳ chọn)</label>
+      <input id="f-special" type="text" placeholder="VD: Ban công dài, mái hiên rộng, cầu thang ngoại thất, giếng trời, tường dây leo...">
+    </div>
+
+    <div class="hint" style="margin-top:12px">💡 Điền càng chi tiết → prompt càng chính xác. Tối thiểu cần điền: Tên công trình + Phong cách + Vật liệu chính.</div>
+
+    <!-- Examples -->
+    <div class="examples">
+      <div class="examples-label">⚡ VÍ DỤ NHANH — Click để điền mẫu:</div>
+      <div class="pills">
+        <div class="pill" onclick="fillExample('villa')">🏡 Biệt thự Tropical</div>
+        <div class="pill" onclick="fillExample('modern')">🏢 Nhà phố Minimalist</div>
+        <div class="pill" onclick="fillExample('resort')">🌴 Resort Bali</div>
+        <div class="pill" onclick="fillExample('farmhouse')">🌾 Farmhouse Japandi</div>
+        <div class="pill" onclick="fillExample('beachhouse')">🌊 Beach House</div>
+        <div class="pill" onclick="fillExample('cafe')">☕ Cafe kiến trúc</div>
+      </div>
+    </div>
+
+    <button class="generate-btn" onclick="generate()">✦ TẠO BỘ PROMPT NGAY</button>
+    <button class="reset-btn" onclick="resetAll()">↺ Xoá & Nhập Lại</button>
+  </div>
+</div>
+
+<!-- OUTPUT -->
+<div id="output-area">
+
+  <div class="summary-bar">
+    <div class="summary-item">🏗 <strong id="sum-name">—</strong></div>
+    <div class="summary-item">🎨 <strong id="sum-style">—</strong></div>
+    <div class="summary-item">📷 <strong>16 góc chụp ảnh</strong></div>
+    <div class="summary-item">🎬 <strong>8 prompt video</strong></div>
+    <div class="summary-item" style="margin-left:auto">
+      <button class="btn" onclick="copyAllPrompts()" style="font-size:9px;padding:6px 12px">📋 COPY TẤT CẢ PROMPT</button>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('photo',this)">📷 Ảnh — 16 Góc Chụp</div>
+    <div class="tab" onclick="switchTab('video',this)">🎬 Video — 8 Prompt</div>
+    <div class="tab" onclick="switchTab('tools',this)">🛠 Công Cụ & Tips</div>
+  </div>
+
+  <!-- TAB PHOTO -->
+  <div id="tab-photo">
+    <div style="margin-top:18px">
+      <div class="toggle-block" id="tb-base">
+        <div class="toggle-header" style="border-color:var(--gold-dim);color:var(--gold)" onclick="toggleBlock('tb-base')">
+          <span>📐 BASE DESCRIPTION — Mô tả công trình của bạn (phần khóa)</span>
+          <span class="chev">▼</span>
+        </div>
+        <div class="toggle-body">
+          <p id="base-display" style="font-size:11px;color:#aaa;line-height:1.8;margin-bottom:12px"></p>
+          <button class="btn" onclick="copyEl('base-display',this)">COPY BASE</button>
+        </div>
+      </div>
+      <div class="toggle-block" id="tb-neg">
+        <div class="toggle-header" style="border-color:#b07b6b44;color:var(--red)" onclick="toggleBlock('tb-neg')">
+          <span>❌ NEGATIVE PROMPT — SD · ComfyUI · Leonardo</span>
+          <span class="chev">▼</span>
+        </div>
+        <div class="toggle-body">
+          <p id="neg-display" style="font-size:11px;color:#e06060;line-height:1.8;margin-bottom:12px"></p>
+          <button class="btn" style="border-color:var(--red);color:var(--red)" onclick="copyEl('neg-display',this)">COPY NEGATIVE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Group filter -->
+    <div class="tabs" style="padding:14px 0 0">
+      <div class="tab active" onclick="filterGroup(this,'ALL')">Tất cả (16)</div>
+      <div class="tab" onclick="filterGroup(this,'exterior')">🏠 Ngoại Thất (7)</div>
+      <div class="tab" onclick="filterGroup(this,'detail')">📷 Cận Cảnh (5)</div>
+      <div class="tab" onclick="filterGroup(this,'connection')">🔗 Trong-Ngoài (2)</div>
+      <div class="tab" onclick="filterGroup(this,'weather')">🌿 Thời Tiết (2)</div>
+    </div>
+    <div class="cards" style="margin-top:14px" id="cards-container"></div>
+  </div>
+
+  <!-- TAB VIDEO -->
+  <div id="tab-video" class="hidden">
+    <p style="font-size:11px;color:var(--muted);margin:20px 0;line-height:1.8">
+      Upload ảnh render đẹp nhất làm <strong style="color:var(--gold)">First Frame / Image Reference</strong> trước khi nhập prompt vào công cụ video.<br>
+      Tương thích: <strong style="color:var(--gold)">Runway Gen-3 · Kling AI · Luma · Pika · Sora · MiniMax</strong>
+    </p>
+    <div class="video-grid" id="video-container"></div>
+  </div>
+
+  <!-- TAB TOOLS -->
+  <div id="tab-tools" class="hidden">
+    <div class="section-title" style="margin-top:24px">🛠 Thông Số Theo Từng Công Cụ Ảnh</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;overflow-x:auto;margin-bottom:14px">
+      <table>
+        <thead><tr><th>Công Cụ</th><th>Suffix / Setting</th><th>Image Ref</th><th>Ghi Chú</th></tr></thead>
+        <tbody>
+          <tr><td>Midjourney v6.1</td><td>--ar 9:16 --v 6.1 --style raw --iw 0.6</td><td class="yes">✅ Upload ảnh gốc</td><td>Tốt nhất cho ngoại thất</td></tr>
+          <tr><td>Midjourney v7</td><td>--ar 9:16 --v 7 --iw 0.65</td><td class="yes">✅ Upload ảnh gốc</td><td>Detail sắc nét hơn</td></tr>
+          <tr><td>Stable Diffusion XL</td><td>+ Negative prompt bắt buộc</td><td class="yes">✅ ControlNet Depth</td><td>Dùng seed cố định</td></tr>
+          <tr><td>ComfyUI + Flux</td><td>guidance_scale: 7.5</td><td class="yes">✅ IP-Adapter</td><td>Giữ vật liệu tốt nhất</td></tr>
+          <tr><td>Leonardo AI</td><td>PhotoReal v2, Guidance 7</td><td class="yes">✅ Image Guidance 0.6</td><td>Nhanh, ổn định</td></tr>
+          <tr><td>Adobe Firefly</td><td>Structure Reference: HIGH</td><td class="yes">✅ Structure + Style</td><td>Tốt cho vật liệu</td></tr>
+          <tr><td>DALL-E 3</td><td>Thêm "do not change building"</td><td class="no">❌ Không hỗ trợ</td><td>Kém nhất quán</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title">🎬 Công Cụ Video</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;overflow-x:auto;margin-bottom:14px">
+      <table>
+        <thead><tr><th>Công Cụ</th><th>Độ Dài</th><th>First Frame</th><th>Điểm Mạnh</th></tr></thead>
+        <tbody>
+          <tr><td>Runway Gen-3 Alpha</td><td>5–10s</td><td class="yes">✅ Bắt buộc</td><td>Camera movement đẹp nhất</td></tr>
+          <tr><td>Kling AI 1.6</td><td>5–10s</td><td class="yes">✅ Image-to-video</td><td>Chất lượng kiến trúc cao</td></tr>
+          <tr><td>Luma Dream Machine</td><td>5s</td><td class="yes">✅ Image-to-video</td><td>Ánh sáng tự nhiên đẹp</td></tr>
+          <tr><td>Pika 2.0</td><td>3–10s</td><td class="yes">✅ Image + prompt</td><td>Dễ dùng, nhanh</td></tr>
+          <tr><td>Sora (OpenAI)</td><td>up to 60s</td><td class="yes">✅ Storyboard</td><td>Video dài nhất</td></tr>
+          <tr><td>MiniMax Video</td><td>6s</td><td class="yes">✅ Image-to-video</td><td>Miễn phí, tốc độ cao</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title">💡 Tips Giữ Nguyên Kiến Trúc</div>
+    <div style="background:var(--bg2);border:1px solid var(--gold-dim);border-radius:12px;padding:20px 22px">
+      <div class="tip-row"><span class="tip-key">🔒 Image Reference</span><span class="tip-val">Luôn upload ảnh render đẹp nhất làm Image Reference (--iw 0.6 trong MJ). Đây là cách DUY NHẤT đảm bảo AI không tự đổi kiến trúc, vật liệu, cảnh quan.</span></div>
+      <div class="tip-row"><span class="tip-key">📐 ControlNet (SD)</span><span class="tip-val">Dùng ControlNet Depth hoặc Canny với ảnh gốc để giữ đúng khối nhà. Kết hợp IP-Adapter để giữ texture khi render góc chụp mới.</span></div>
+      <div class="tip-row"><span class="tip-key">🎯 Từ khóa vật liệu</span><span class="tip-val">Không lược bỏ tên vật liệu trong prompt. Tên cụ thể như "white stucco", "teak wood", "black metal roof" giúp AI giữ đúng vật liệu hơn nhiều so với mô tả chung chung.</span></div>
+      <div class="tip-row"><span class="tip-key">📸 Bộ 3 ảnh cốt lõi</span><span class="tip-val">Hero Shot + Pathway Leading Lines + Pond/Garden Reflection = bộ 3 ảnh hiệu quả nhất cho mọi chiến dịch quảng cáo kiến trúc.</span></div>
+      <div class="tip-row"><span class="tip-key">🔄 Seed cố định</span><span class="tip-val">Trong SD/ComfyUI: dùng cùng 1 seed number cho toàn bộ bộ ảnh của 1 chiến dịch để ánh sáng và màu sắc nhất quán.</span></div>
+      <div class="tip-row"><span class="tip-key">⏱ Ánh sáng nhất quán</span><span class="tip-val">Chọn 1 thời điểm trong ngày (golden hour 17h là đẹp nhất) và giữ nguyên cho toàn bộ bộ ảnh 1 chiến dịch quảng cáo.</span></div>
+      <div class="tip-row"><span class="tip-key">🎬 Video: First Frame</span><span class="tip-val">Với video AI: chất lượng video phụ thuộc 80% vào ảnh đầu vào. Luôn dùng ảnh render chất lượng cao nhất làm First Frame.</span></div>
+    </div>
+
+    <div class="section-title">📊 Góc Chụp Theo Mục Đích Quảng Cáo</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;overflow-x:auto">
+      <table>
+        <thead><tr><th>Mục Đích</th><th>Góc Chụp Khuyên Dùng</th></tr></thead>
+        <tbody>
+          <tr><td>Billboard / Banner lớn</td><td style="color:#aaa">① Hero Shot + ④ Wide Establishing</td></tr>
+          <tr><td>Social Media 9:16</td><td style="color:#aaa">② ③ Three-Quarter + ⑨ Pathway</td></tr>
+          <tr><td>Website Landing Page</td><td style="color:#aaa">① ⑥ Drone + ⑬ Outside Looking In</td></tr>
+          <tr><td>Brochure / Catalogue</td><td style="color:#aaa">Tất cả ngoại thất + ⑪ Garden Vignette</td></tr>
+          <tr><td>Instagram Carousel</td><td style="color:#aaa">⑧ ⑨ ⑩ ⑪ ⑫ — Detail shots series</td></tr>
+          <tr><td>Google Ads / Facebook Ads</td><td style="color:#aaa">① ② ⑥ — Rõ nhà, rõ cảnh quan</td></tr>
+          <tr><td>Print Magazine</td><td style="color:#aaa">⑮ ⑯ Atmosphere + ⑬ ⑭ Interior-Exterior</td></tr>
+          <tr><td>Video Quảng Cáo</td><td style="color:#aaa">V1 Drone Fly-in + V3 Time-lapse + V6 Night</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// EXAMPLES
+// ═══════════════════════════════════════════════
+const EXAMPLES = {
+  villa: {
+    name:'Biệt thự nghỉ dưỡng nhiệt đới 2 tầng',
+    style:'Tropical modern, Bali-inspired',
+    materials:'Tường bê tông trắng, ốp gỗ teak tự nhiên, đá andesite đen',
+    roof:'Mái dốc lợp ngói âm dương, mái hiên rộng có cột gỗ',
+    windows:'Cửa kính toàn phần khung nhôm đen, cửa lùa gỗ',
+    form:'2 tầng hình chữ L, tầng trệt mở thông ra hồ bơi',
+    garden:'Hồ bơi vô cực tràn bờ, sân đá andesite, cây cọ dừa, heliconia, frangipani, ao nhỏ có đài phun nước',
+    environment:'Núi rừng nhiệt đới phía sau, thung lũng xanh bao quanh, trời xanh trong',
+    special:'Mái hiên rộng 3m, cột gỗ teak, bể jacuzzi trên sân thượng'
+  },
+  modern: {
+    name:'Nhà phố hiện đại 4 tầng mặt tiền 5m',
+    style:'Modern minimalist, Industrial-chic',
+    materials:'Bê tông xám lộ thiên, kính cường lực trong suốt, thép sơn đen',
+    roof:'Mái bằng bê tông, có sân thượng trồng cây',
+    windows:'Cửa kính lớn toàn bộ mặt tiền, ban công thép lưới đen',
+    form:'4 tầng hình hộp đứng, mặt tiền lệch tầng tạo chiều sâu',
+    garden:'Sân trước đá granite xám, chậu cây xanh công nghiệp, đèn âm đất, tường cây xanh đứng',
+    environment:'Phố đô thị hiện đại, hàng cây cao hai bên đường',
+    special:'Giếng trời trung tâm, cầu thang kính nổi, tường gạch trần trang trí'
+  },
+  resort: {
+    name:'Resort bungalow ven biển phong cách Bali',
+    style:'Balinese luxury resort, tropical organic',
+    materials:'Gỗ ulin đen, tranh alang-alang, đá paras Bali, bamboo',
+    roof:'Mái tranh alang-alang cao dốc, rui mè gỗ ulin lộ thiên',
+    windows:'Mở hoàn toàn bằng cánh cửa gỗ khắc truyền thống Bali',
+    form:'Bungalow 1 tầng trải dài, sàn gỗ nâng cao khỏi mặt đất',
+    garden:'Hồ bơi riêng, vườn frangipani trắng, bougainvillea đỏ, đèn torchlight, lối đá cuội',
+    environment:'Bãi biển cát trắng phía trước, cây dừa, đại dương xanh ngắt, bầu trời nhiệt đới',
+    special:'Bathtub ngoài trời, rèm trắng bay, daybed gỗ, tắm nắng riêng tư'
+  },
+  farmhouse: {
+    name:'Nhà vườn Japandi 2 tầng vùng ngoại ô',
+    style:'Modern Japandi farmhouse, wabi-sabi',
+    materials:'Tường stucco trắng kem, ốp gỗ teak mái tam giác, mái kim loại đen, sàn deck gỗ',
+    roof:'Mái dốc standing seam kim loại đen matte, có cửa sổ mái nhỏ',
+    windows:'Cửa kính bifold khung gỗ nâu, cửa sổ tròn porthole, ban công gỗ',
+    form:'2 tầng nhỏ gọn hình tam giác, tầng 1 rộng hơn tầng 2',
+    garden:'Sân sỏi xám, lối đá phiến cong, hồ koi nhỏ có hoa sen, cây bonsai, bàn đá',
+    environment:'Núi đồi xanh phía xa, vùng ngoại ô yên tĩnh, trời xanh mây trắng',
+    special:'Hồ koi với đèn dưới nước, cây phong đỏ Nhật, cây nhiệt đới mix'
+  },
+  beachhouse: {
+    name:'Beach house hiện đại ven biển',
+    style:'Coastal modern, Hamptons-inspired',
+    materials:'Gỗ cedar trắng sơn, kính lớn không khung, bê tông trắng',
+    roof:'Mái bằng thoải nhỏ, sân thượng ngắm biển',
+    windows:'Cửa kính toàn phần sliding, cửa gấp mở hoàn toàn ra deck',
+    form:'2 tầng ngang rộng, tầng 2 thụt lùi tạo deck rộng tầng 1',
+    garden:'Deck gỗ ipe rộng, cây cỏ duyên hải, lối cát trắng, bờ rào thấp hướng biển',
+    environment:'Bãi biển cát trắng ngay trước, đại dương xanh mênh mông, hàng dừa, bầu trời rộng',
+    special:'Pool deck sát biển, hammock giữa hai cây dừa, shower ngoài trời'
+  },
+  cafe: {
+    name:'Quán cafe kiến trúc concept độc đáo',
+    style:'Industrial vintage meets tropical green',
+    materials:'Gạch nung đỏ lộ thiên, sắt thô, gỗ tái chế, kính khung thép đen',
+    roof:'Mái vòm gạch cũ, một phần mái kính trong suốt',
+    windows:'Cửa kính khung thép đen kiểu cổ điển, cửa gỗ tái chế',
+    form:'1 tầng cao trần, hình chữ nhật kéo dài, có sân trong',
+    garden:'Sân trong có cây ficus lớn, rêu phong, đèn Edison dây thừng, bàn gỗ thô ngoài trời',
+    environment:'Con phố cổ yên tĩnh, hàng cây cao che bóng, ánh sáng lọc qua tán cây',
+    special:'Tường leo cây dây leo, giếng trời mở, quầy bar gỗ dài ngoài sân'
+  }
+};
+
+// ═══════════════════════════════════════════════
+// ANGLE TEMPLATES
+// ═══════════════════════════════════════════════
+const ANGLE_TEMPLATES = [
+  { id:1, group:'exterior', color:'#C8A96E', tag:'HERO', label:'① Hero Shot — Chính Diện', desc:'Ảnh chủ lực cho quảng cáo, billboard',
+    camera: b => `Eye-level centered frontal view of the entire ${b.name}, perfectly symmetrical composition, full building from foundation to rooftop, foreground showing main garden and pathway, 24mm wide angle lens`,
+    light: () => `Golden hour warm afternoon light, soft long shadows, clear sky`,
+    usage:'Billboard · Banner · Website Hero' },
+
+  { id:2, group:'exterior', color:'#8BA888', tag:'3/4 LEFT', label:'② Three-Quarter Trái 45°', desc:'Nhấn mạnh mặt trái + cửa chính',
+    camera: b => `Left three-quarter 45-degree view of the ${b.name}, eye-level, 35mm lens, main entrance and left facade emphasized, garden and landscaping visible in foreground left`,
+    light: () => `Afternoon side lighting from right creating depth and shadow on facade, warm material tones`,
+    usage:'Social Media · Brochure · Print' },
+
+  { id:3, group:'exterior', color:'#8BA888', tag:'3/4 RIGHT', label:'③ Three-Quarter Phải 45°', desc:'Nhấn mạnh mặt phải + cảnh quan',
+    camera: b => `Right three-quarter 45-degree view of the ${b.name}, eye-level, 35mm lens, right facade and secondary features emphasized, garden seating or landscape in foreground right`,
+    light: () => `Warm afternoon backlight creating rim light on building edges and materials`,
+    usage:'Social Media · Video Thumbnail' },
+
+  { id:4, group:'exterior', color:'#7A9BB5', tag:'WIDE', label:'④ Wide Establishing Shot', desc:'Toàn cảnh công trình trong thiên nhiên',
+    camera: b => `Wide establishing shot, 16mm ultra-wide lens, eye-level, ${b.name} appears mid-size within expansive ${b.environment} landscape, full surroundings visible, sense of place and context`,
+    light: () => `Morning light, atmospheric depth, misty or hazy background`,
+    usage:'Cinema · Magazine · Website Banner' },
+
+  { id:5, group:'exterior', color:'#B07B6B', tag:'LOW ANGLE', label:'⑤ Low Angle — Góc Thấp Ấn Tượng', desc:'Nhà trông hùng vĩ và ấn tượng',
+    camera: b => `Camera positioned near ground level, looking upward at ${b.name}, 24mm wide angle lens, strong upward perspective distortion, building looming impressively against sky, garden plants in extreme foreground`,
+    light: () => `Dramatic side light, deep shadows, building silhouette against blue sky`,
+    usage:'Instagram · Dramatic Ads' },
+
+  { id:6, group:'exterior', color:'#9B7FB6', tag:'DRONE', label:'⑥ Drone 30° — Aerial Overview', desc:'Nhìn từ drone, toàn bộ layout rõ ràng',
+    camera: b => `Elevated drone view at 30-degree downward angle, full property of ${b.name} visible — building footprint, complete garden layout, surrounding landscape of ${b.environment}`,
+    light: () => `Morning light casting long shadows, DJI drone photography aesthetic`,
+    usage:'Website · Brochure · Google Ads' },
+
+  { id:7, group:'exterior', color:'#9B7FB6', tag:'OVERHEAD', label:'⑦ Top-Down — Thẳng Đứng Từ Trên', desc:'Thẳng đứng, thấy toàn bộ layout mặt bằng',
+    camera: b => `Straight overhead bird's-eye view directly above ${b.name}, roof plan visible, full garden layout pattern, surrounding vegetation as flat canopy shapes`,
+    light: () => `Midday even light, minimal shadows, maximum clarity of layout`,
+    usage:'Master Plan · Architecture Docs' },
+
+  { id:8, group:'detail', color:'#C8A96E', tag:'ENTRANCE', label:'⑧ Entrance Detail — Cận Cửa Chính', desc:'Cận cửa chính — ảnh bán hàng cao nhất',
+    camera: b => `Close-up detail shot focused on main entrance of ${b.name}, 50mm lens, shallow depth of field f/2.8, ${b.windows} prominent, warm interior glimpse visible, ${b.materials} wall texture sharp`,
+    light: () => `Soft warm afternoon light, warm interior glow contrasting cool exterior`,
+    usage:'Instagram Detail · Catalogue' },
+
+  { id:9, group:'detail', color:'#8BA888', tag:'PATHWAY ⭐', label:'⑨ Pathway Leading Lines ⭐ BEST', desc:'Lối đi dẫn vào — ảnh quảng cáo hiệu quả nhất',
+    camera: b => `Ground-level perspective looking along main pathway toward ${b.name} entrance, strong leading lines drawing eye to front door, garden and landscaping flanking both sides, building centered at end of path, 24mm wide angle, very low camera near ground`,
+    light: () => `Golden hour side light, pathway materials catching warm light, long shadows`,
+    usage:'Billboard · Social · Print — BEST' },
+
+  { id:10, group:'detail', color:'#7A9BB5', tag:'GARDEN', label:'⑩ Garden Feature — Cận Cảnh Quan', desc:'Cận yếu tố cảnh quan nổi bật nhất',
+    camera: b => `Ground-level close shot featuring the main garden element of ${b.name} — ${b.garden.split(',')[0]}, sharp foreground detail, building in soft background bokeh, surrounding planting and materials`,
+    light: () => `Early morning or late afternoon light, reflections or sparkle on water features if present`,
+    usage:'Instagram · Magazine · Emotional Ads' },
+
+  { id:11, group:'detail', color:'#8BA888', tag:'LIFESTYLE', label:'⑪ Lifestyle Vignette — Góc Sống', desc:'Góc cảnh quan lifestyle — gợi cảm xúc sống',
+    camera: b => `85mm f/1.8 lens, lifestyle shot of outdoor living area of ${b.name}, styled with minimal props — cushions, plants, ceramic objects, building facade softly blurred in background bokeh, garden in mid-ground`,
+    light: () => `Warm afternoon dappled light, comfortable and inviting mood`,
+    usage:'Lifestyle Ads · Instagram · Editorial' },
+
+  { id:12, group:'detail', color:'#C8A96E', tag:'MATERIAL', label:'⑫ Material Detail — Cận Vật Liệu', desc:'Telephoto cận vật liệu và kiến trúc chi tiết',
+    camera: b => `85mm telephoto lens, shallow depth of field, extreme close-up of ${b.name} facade materials — ${b.materials}, sharp texture detail, architectural details like ${b.special || b.windows}`,
+    light: () => `Raking side light emphasizing all material textures and surface quality`,
+    usage:'Detail Catalogue · Architecture Magazine' },
+
+  { id:13, group:'connection', color:'#B07B6B', tag:'OUT→IN', label:'⑬ Outside Looking In — Nhìn Vào', desc:'Từ ngoài nhìn vào nội thất — cảm giác ấm cúng',
+    camera: b => `Exterior shot looking directly through main glass openings into interior of ${b.name}, 35mm lens, eye-level, warm interior furniture and lighting glimpsed through ${b.windows}, exterior deck or threshold in foreground`,
+    light: () => `Evening or dusk scene — warm amber interior glow contrasting deep blue exterior sky`,
+    usage:'Premium Ads · Magazine · Website' },
+
+  { id:14, group:'connection', color:'#B07B6B', tag:'IN→OUT', label:'⑭ Inside Looking Out — Nhìn Ra', desc:'Từ trong nhìn ra cảnh quan và thiên nhiên',
+    camera: b => `Interior shot from inside ${b.name} looking outward through large glass openings, 24mm lens, interior floor and furniture edge framing foreground, view out to ${b.garden.split(',')[0]}, ${b.environment} in far distance`,
+    light: () => `Golden hour warm exterior light flooding inward, inside-outside connection`,
+    usage:'Luxury Brochure · Website · Lifestyle' },
+
+  { id:15, group:'weather', color:'#7A9BB5', tag:'FOG', label:'⑮ Misty Morning — Sương Mù Buổi Sáng', desc:'Huyền ảo, tinh tế — cho thương hiệu cao cấp',
+    camera: b => `Eye-level 3/4 view, 35mm lens, ${b.name} emerging from ground-level morning mist, fog rolling through garden and surroundings, building revealed softly through atmospheric haze`,
+    light: () => `Soft diffused overcast light, muted desaturated palette, ethereal mood`,
+    usage:'Fine Art · Magazine · Premium Brand' },
+
+  { id:16, group:'weather', color:'#7A9BB5', tag:'RAIN', label:'⑯ Rainy Mood — Mưa Nhẹ Cảm Xúc', desc:'Mưa nhẹ — ấm cúng bên trong, cảm xúc mạnh',
+    camera: b => `Eye-level 3/4 view, 35mm lens, light rain falling on ${b.name} and garden, wet surfaces glistening, rain drops on glass and water features, reflections on wet pathways`,
+    light: () => `Overcast silver-gray sky, warm amber interior glow through glass, mist in surroundings`,
+    usage:'Emotional Storytelling · Magazine' },
+];
+
+// ═══════════════════════════════════════════════
+// VIDEO TEMPLATES
+// ═══════════════════════════════════════════════
+const VIDEO_TEMPLATES = [
+  { color:'#9B7FB6', tag:'DRONE FLY-IN', title:'V1 — Drone Bay Vào Công Trình',
+    desc:'Camera bay từ xa tiến vào mặt tiền, cảnh quan mở rộng dần',
+    prompt: b => `Cinematic drone shot slowly flying forward over landscape toward ${b.name}, starting wide showing full ${b.environment} backdrop, gradually descending and approaching the main facade with ${b.materials}. ${b.garden.split(',')[0]} visible below. Smooth dolly-in movement, golden hour lighting. 4K cinematic architectural.`,
+    tools:'Runway Gen-3 · Kling AI · Sora' },
+  { color:'#C8A96E', tag:'WALK-IN', title:'V2 — Đi Bộ Theo Lối Vào',
+    desc:'Góc nhìn đi bộ theo lối chính vào công trình',
+    prompt: b => `First-person walking perspective moving along main pathway toward ${b.name} entrance. Garden and landscaping pass on both sides — ${b.garden}. ${b.windows} comes into view ahead. Slight natural camera sway of walking movement, warm golden afternoon light casting shadows on path. Cinematic smooth stabilized motion.`,
+    tools:'Runway Gen-3 · Luma Dream Machine' },
+  { color:'#C8A96E', tag:'GOLDEN HR', title:'V3 — Golden Hour Time-Lapse',
+    desc:'Ánh sáng hoàng hôn chuyển động trên công trình',
+    prompt: b => `Slow cinematic time-lapse of ${b.name} exterior, camera locked on right three-quarter view. Golden hour sun moves across sky, warm orange light sweeps across ${b.materials} facade, shadows lengthen dramatically across ${b.garden.split(',')[0]}. Sky transitions from blue to gold to deep amber. 10 second hyperlapse, photorealistic.`,
+    tools:'Runway Gen-3 · Pika 2.0 · Kling' },
+  { color:'#7A9BB5', tag:'WATER REFLECT', title:'V4 — Phản Chiếu Qua Mặt Nước',
+    desc:'Camera nhìn qua mặt nước, phản chiếu công trình',
+    prompt: b => `Serene low camera shot skimming just above water surface of ${b.garden.split(',')[0]}, ${b.name} reflected perfectly in still water with gentle ripple distortion. Morning light, soft mist, surrounding landscape of ${b.environment} in soft focus. Meditative slow motion, 0.5x speed. Ultra cinematic architectural.`,
+    tools:'Kling AI · Luma Dream Machine · Sora' },
+  { color:'#8BA888', tag:'ORBIT 360°', title:'V5 — Orbit Vòng Quanh Công Trình',
+    desc:'Camera bay vòng quanh công trình 180°',
+    prompt: b => `Smooth drone orbit shot circling ${b.name} 180 degrees, maintaining constant distance and height. Left facade first, then full front entrance with ${b.windows}, then right facade, ${b.environment} backdrop always visible behind. Even afternoon lighting, slow steady orbit. Architectural showcase, 4K.`,
+    tools:'Runway Gen-3 · Kling AI' },
+  { color:'#B07B6B', tag:'NIGHT GLOW', title:'V6 — Ban Đêm Ấm Áp',
+    desc:'Cảnh ban đêm với ánh đèn ấm từ bên trong',
+    prompt: b => `Evening to night cinematic push-in shot of ${b.name}. Interior warm amber light glows through ${b.windows} intensifying as sky darkens to deep navy. Exterior lights illuminate ${b.materials} facade dramatically. ${b.garden.split(',')[0]} lit with accent lighting. Slow 5-second camera push-in movement. Luxury real estate cinematography.`,
+    tools:'Runway Gen-3 · Pika 2.0' },
+  { color:'#7A9BB5', tag:'FOG REVEAL', title:'V7 — Sương Sáng Tan Dần',
+    desc:'Sương mù buổi sáng tan dần, hé lộ công trình',
+    prompt: b => `Atmospheric morning scene: thick white mist slowly rising and dissipating to gradually reveal ${b.name}. Building emerges softly from fog, ${b.materials} materializing first, then full facade and ${b.garden.split(',')[0]} below. Gentle breeze stirs garden plants, first sunlight catching building edges. Slow cinematic, ethereal mood.`,
+    tools:'Runway Gen-3 · Sora · Kling' },
+  { color:'#8BA888', tag:'RAIN MOOD', title:'V8 — Mưa Nhẹ & Cảm Xúc',
+    desc:'Cảnh mưa nhẹ, gợi cảm xúc ấm cúng bên trong',
+    prompt: b => `Gentle rain falling on ${b.name} and garden — ${b.garden.split(',')[0]}. Rain drops creating ripple patterns on water features, wet ${b.materials} glistening, water droplets sliding down glass surfaces. Warm interior amber light glows invitingly through ${b.windows}. Slow motion rain detail, overcast silver light. Emotional architectural cinematography.`,
+    tools:'Kling AI · Luma · Pika 2.0' },
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let currentBuilding = null;
+let currentFilter = 'ALL';
+
+// ═══════════════════════════════════════════════
+// COLLECT & BUILD
+// ═══════════════════════════════════════════════
+function collectBuilding() {
+  return {
+    name: document.getElementById('f-name').value.trim() || 'the architecture building',
+    style: document.getElementById('f-style').value.trim() || 'contemporary modern',
+    materials: document.getElementById('f-materials').value.trim() || 'concrete and glass',
+    roof: document.getElementById('f-roof').value.trim() || 'flat modern roof',
+    windows: document.getElementById('f-windows').value.trim() || 'large glass windows',
+    form: document.getElementById('f-form').value.trim() || 'multi-story building',
+    garden: document.getElementById('f-garden').value.trim() || 'well-maintained garden with green plants',
+    environment: document.getElementById('f-environment').value.trim() || 'natural landscape',
+    special: document.getElementById('f-special').value.trim() || ''
+  };
+}
+
+function buildBase(b) {
+  return `A ${b.form} ${b.style} architecture — ${b.name}. Exterior: ${b.materials}. Roof: ${b.roof}. Openings: ${b.windows}. Landscape: ${b.garden}. Surroundings: ${b.environment}.${b.special ? ' Notable features: ' + b.special + '.' : ''}`;
+}
+
+function buildNegative(b) {
+  return `cartoon, anime, blurry, distorted, deformed, changed architecture, different building style, different materials from original, wrong ${b.roof}, extra people, cars, text, watermark, overexposed, flat lighting, unrealistic proportions, low quality`;
+}
+
+function buildFullPrompt(angle, b) {
+  const base = buildBase(b);
+  const cam = angle.camera(b);
+  const light = angle.light(b);
+  return `${base} -- ${cam}. ${light}. Photorealistic architectural photography, ultra sharp, 8K resolution, professional real estate photography.`;
+}
+
+// ═══════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════
+function renderCards(filter) {
+  const b = currentBuilding;
+  const data = filter === 'ALL' ? ANGLE_TEMPLATES : ANGLE_TEMPLATES.filter(a => a.group === filter);
+  document.getElementById('cards-container').innerHTML = data.map(a => {
+    const fp = buildFullPrompt(a, b);
+    const fpMJ = fp + '\n\n--ar 9:16 --v 6.1 --style raw --iw 0.6';
+    return `<div class="card" id="card-${a.id}" style="--cc:${a.color}">
+      <div class="card-header" onclick="toggleCard(${a.id})">
+        <span class="tag" style="background:color-mix(in srgb,${a.color} 15%,transparent);color:${a.color};border:1px solid color-mix(in srgb,${a.color} 35%,transparent)">${a.tag}</span>
+        <div class="card-info">
+          <div class="card-label">${a.label}</div>
+          <div class="card-desc">${a.desc}</div>
+        </div>
+        <div class="usage-chips">${a.usage.split(' · ').map(u=>`<span class="chip">${u}</span>`).join('')}</div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="card-body" style="border-top-color:color-mix(in srgb,${a.color} 25%,transparent)">
+        <div class="meta-label" style="color:${a.color}">📷 Camera & Angle</div>
+        <div class="meta-text">${a.camera(b)}</div>
+        <div class="meta-label" style="color:${a.color}">💡 Lighting</div>
+        <div class="meta-text">${a.light(b)}</div>
+        <div class="prompt-box">
+          <div class="prompt-label">FULL PROMPT</div>
+          <div class="prompt-text" id="fp-${a.id}">${fp}</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" style="border-color:color-mix(in srgb,${a.color} 40%,transparent);color:${a.color}" onclick="copyEl('fp-${a.id}',this)">📋 COPY PROMPT</button>
+          <button class="btn" style="border-color:#444;color:#888" onclick="copyRaw(\`${fpMJ.replace(/`/g,'\\`').replace(/\$/g,'\\$')}\`,this)">📋 + MJ SUFFIX</button>
+          <span class="btn-note">Plain · Midjourney</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderVideos() {
+  const b = currentBuilding;
+  document.getElementById('video-container').innerHTML = VIDEO_TEMPLATES.map((v,i) => {
+    const p = v.prompt(b);
+    return `<div class="video-card">
+      <span class="vtag" style="background:color-mix(in srgb,${v.color} 15%,transparent);color:${v.color};border:1px solid color-mix(in srgb,${v.color} 35%,transparent)">${v.tag}</span>
+      <div class="vtitle">${v.title}</div>
+      <div class="vdesc">${v.desc}</div>
+      <div class="prompt-box" style="margin:0 0 10px">
+        <div class="prompt-label">VIDEO PROMPT</div>
+        <div class="prompt-text" id="vp-${i}">${p}</div>
+      </div>
+      <div class="vtools">🛠 ${v.tools}</div>
+      <button class="btn" style="border-color:color-mix(in srgb,${v.color} 40%,transparent);color:${v.color}" onclick="copyEl('vp-${i}',this)">📋 COPY PROMPT</button>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════
+// GENERATE
+// ═══════════════════════════════════════════════
+function generate() {
+  const b = collectBuilding();
+  currentBuilding = b;
+  currentFilter = 'ALL';
+
+  document.getElementById('sum-name').textContent = b.name;
+  document.getElementById('sum-style').textContent = b.style;
+  document.getElementById('base-display').textContent = buildBase(b);
+  document.getElementById('neg-display').textContent = buildNegative(b);
+
+  renderCards('ALL');
+  renderVideos();
+
+  // reset filter tabs
+  document.querySelectorAll('#tab-photo .tabs .tab').forEach((t,i) => t.classList.toggle('active', i===0));
+
+  const out = document.getElementById('output-area');
+  out.style.display = 'block';
+  setTimeout(() => out.scrollIntoView({ behavior:'smooth', block:'start' }), 100);
+}
+
+function resetAll() {
+  ['f-name','f-style','f-materials','f-roof','f-windows','f-form','f-garden','f-environment','f-special']
+    .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.getElementById('output-area').style.display = 'none';
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+// ═══════════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════════
+function toggleCard(id) {
+  document.getElementById('card-' + id).classList.toggle('open');
+}
+function toggleBlock(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+function switchTab(tab, el) {
+  ['photo','video','tools'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t !== tab));
+  if(el) el.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+function filterGroup(el, group) {
+  currentFilter = group;
+  el.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderCards(group);
+}
+
+function copyEl(id, btn) {
+  const text = document.getElementById(id).innerText;
+  copyRaw(text, btn);
+}
+function copyRaw(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ COPIED!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyAllPrompts() {
+  if (!currentBuilding) return;
+  const b = currentBuilding;
+  let all = `=== ARCHITECTURE PROMPT KIT ===\n${b.name} | ${b.style}\n\n`;
+  all += `=== BASE DESCRIPTION ===\n${buildBase(b)}\n\n`;
+  all += `=== NEGATIVE PROMPT ===\n${buildNegative(b)}\n\n`;
+  all += `=== 16 PHOTO PROMPTS ===\n\n`;
+  ANGLE_TEMPLATES.forEach(a => {
+    all += `--- ${a.label} ---\n${buildFullPrompt(a,b)}\n\n`;
+  });
+  all += `=== 8 VIDEO PROMPTS ===\n\n`;
+  VIDEO_TEMPLATES.forEach(v => {
+    all += `--- ${v.title} ---\n${v.prompt(b)}\n\n`;
+  });
+  navigator.clipboard.writeText(all).then(() => alert('✓ Đã copy tất cả 24 prompts vào clipboard!'));
+}
+
+function fillExample(key) {
+  const e = EXAMPLES[key];
+  document.getElementById('f-name').value = e.name;
+  document.getElementById('f-style').value = e.style;
+  document.getElementById('f-materials').value = e.materials;
+  document.getElementById('f-roof').value = e.roof;
+  document.getElementById('f-windows').value = e.windows;
+  document.getElementById('f-form').value = e.form;
+  document.getElementById('f-garden').value = e.garden;
+  document.getElementById('f-environment').value = e.environment;
+  document.getElementById('f-special').value = e.special;
+  document.querySelector('.builder-card').scrollIntoView({ behavior:'smooth' });
+}
+
+// Enter key on inputs triggers generate
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) generate();
+});
+</script>
+</body>
+</html>
